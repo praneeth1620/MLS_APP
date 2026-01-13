@@ -1,0 +1,28 @@
+{
+  "cases": [],
+  "work": [],
+  "chatbotSessions": [],
+  "users": [
+    {
+      "id": "admin-7201",
+      "employeeId": "7201",
+      "password": "Hello@1",
+      "role": "admin",
+      "name": "Administrator"
+    },
+    {
+      "id": "emp-7194",
+      "employeeId": "7194",
+      "password": "Pk@1",
+      "role": "staff",
+      "name": "PK"
+    },
+    {
+      "id": "emp-7320",
+      "employeeId": "7320",
+      "password": "Vid@1",
+      "role": "staff",
+      "name": "Vid"
+    }
+  ]
+}

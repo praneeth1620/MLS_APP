@@ -1,0 +1,9 @@
+{
+  "ignore": [
+    "db.json",
+    "**/*.json",
+    "node_modules/**"
+  ],
+  "watch": ["*.js","routes"],
+  "ext": "js"
+}
