@@ -37,8 +37,7 @@ function RootLayoutNav() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth/login" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="auth/register" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="auth/forgot-password" options={{ presentation: 'modal' }} />
+
         <Stack.Screen name="chat/[chatId]" />
         <Stack.Screen name="chat/create-group" />
         <Stack.Screen name="calls/voice" />

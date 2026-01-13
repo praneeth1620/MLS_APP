@@ -10,13 +10,13 @@ import { useTheme } from '@/hooks/useTheme';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 
 export default function LoginScreen() {
@@ -98,14 +98,7 @@ export default function LoginScreen() {
               style={styles.button}
             />
 
-            <View style={styles.footer}>
-              <Button
-                title="Forgot Password?"
-                variant="ghost"
-                size="small"
-                onPress={() => router.push('/auth/forgot-pasword')}
-              />
-            </View>
+
           </View>
         </FadeInView>
       </ScrollView>

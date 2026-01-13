@@ -2,24 +2,17 @@
  * Authentication Context Provider
  */
 
-import { authService } from '@/services/firebase/auth';
-import { firestoreService } from '@/services/firebase/firestore';
-import { User } from 'firebase/auth';
+import { authService, User } from '@/services/firebase/auth';
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
-
-interface SignUpResult {
-  employeeId: string;
-  emailSent: boolean;
-}
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, displayName?: string) => Promise<SignUpResult | void>;
+  signIn: (employeeId: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  // Deprecated/No-op for compatibility if needed, else remove
+  signUp: (email: string, password: string, displayName?: string) => Promise<any>;
   resetPassword: (email: string) => Promise<void>;
-  sendVerificationEmail?: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -29,62 +22,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = authService.onAuthStateChanged((user) => {
-      setUser(user);
-      setLoading(false);
-    });
-
-    return unsubscribe;
+    // Initial load from storage
+    const loadUser = async () => {
+      try {
+        const u = await authService.getCurrentUser();
+        setUser(u);
+      } catch {
+        // ignore
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadUser();
   }, []);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (employeeId: string, password: string) => {
     try {
-      const user = await authService.signIn(email, password);
+      const user = await authService.signIn(employeeId, password);
       setUser(user);
     } catch (error) {
       console.error('Sign in error:', error);
-      throw error;
-    }
-  };
-
-  const signUp = async (email: string, password: string, displayName?: string) => {
-    try {
-      const user = await authService.signUp(email, password, displayName);
-      setUser(user);
-    } catch (error) {
-      console.error('Sign up error:', error);
-      throw error;
-    }
-  };
-
-  // Enhanced signUp that also creates a user profile and sends employee id email
-  const signUpWithEmployee = async (email: string, password: string, displayName?: string): Promise<SignUpResult | void> => {
-    try {
-      const user = await authService.signUp(email, password, displayName);
-      setUser(user);
-
-      // Generate a simple employee id (can be replaced with better scheme)
-      // Generate a 6-digit numeric employee ID
-      const employeeId = Math.floor(100000 + Math.random() * 900000).toString();
-
-      // Create initial profile in Firestore
-      const profileData = {
-        email: user?.email || email,
-        displayName: displayName || user?.displayName || '',
-        role: 'staff',
-        employeeId,
-      } as any;
-
-      try {
-        await firestoreService.create('users', user!.uid, profileData);
-      } catch (e) {
-        console.warn('Failed to create user profile after signup', e);
-      }
-
-      // Email sending has been removed; return the generated employeeId and indicate email not sent.
-      return { employeeId, emailSent: false };
-    } catch (error) {
-      console.error('Sign up error:', error);
       throw error;
     }
   };
@@ -99,25 +56,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const resetPassword = async (email: string) => {
-    await authService.resetPassword(email);
+  // No-op for public sign up (disabled)
+  const signUp = async () => {
+    throw new Error('Public registration is disabled');
+  };
+
+  // No-op for reset password (disabled)
+  const resetPassword = async () => {
+    throw new Error('Password reset not available');
   };
 
   const value: AuthContextType = {
     user,
     loading,
     signIn,
-    signUp: signUpWithEmployee,
     signOut,
+    signUp,
     resetPassword,
-    sendVerificationEmail: async () => {
-      try {
-        await authService.sendVerificationEmail();
-      } catch (e) {
-        console.warn('sendVerificationEmail failed', e);
-        throw e;
-      }
-    },
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -130,6 +85,3 @@ export const useAuthContext = (): AuthContextType => {
   }
   return context;
 };
-
-
-

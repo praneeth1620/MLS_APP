@@ -14,13 +14,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    Alert,
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 export default function ProfileScreen() {
@@ -75,11 +75,9 @@ export default function ProfileScreen() {
             )}
           </View>
           <Text style={[styles.name, { color: colors.text }]}>
-            {profile?.displayName || user?.displayName || 'User'}
+            {profile?.displayName || user?.name || 'User'}
           </Text>
-          <Text style={[styles.email, { color: colors.icon }]}>
-            {profile?.email || user?.email}
-          </Text>
+
           <Text style={[styles.role, { color: colors.tint }]}>
             {profile?.role || 'User'}
           </Text>
@@ -87,6 +85,7 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.content}>
+
         <FadeInView delay={100}>
           <Card style={styles.section}>
             <TouchableOpacity
@@ -99,6 +98,21 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </Card>
         </FadeInView>
+
+        {(profile?.role === 'admin' || (user as any)?.role === 'admin') && (
+          <FadeInView delay={150}>
+            <Card style={styles.section}>
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => router.push('/admin/create-user' as any)}
+              >
+                <Ionicons name="person-add-outline" size={24} color={colors.tint} />
+                <Text style={[styles.menuText, { color: colors.text }]}>Create User</Text>
+                <Ionicons name="chevron-forward" size={24} color={colors.icon} />
+              </TouchableOpacity>
+            </Card>
+          </FadeInView>
+        )}
 
         <FadeInView delay={200}>
           <Card style={styles.section}>

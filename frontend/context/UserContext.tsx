@@ -51,12 +51,11 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       setLoading(true);
       setError(null);
-      // If the signed-in user is a local/backend user, fetch profile from backend instead
-      const asAny = user as any;
-      if (asAny && (asAny.isLocal || asAny.employeeId)) {
+
+      // 1. Try to fetch full profile from backend if possible
+      if (user.employeeId) {
         try {
-          const empId = asAny.employeeId || asAny.uid;
-          const resp = await fetch(`${API_BASE_URL}/auth/user/${empId}`);
+          const resp = await fetch(`${API_BASE_URL}/auth/user/${user.employeeId}`);
           if (resp.ok) {
             const json = await resp.json();
             const u = json.user;
@@ -67,69 +66,43 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
               role: u.role || 'staff',
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
+              // Preserve extra fields if we had them locally or from firestore previously
+              // For now, simple mapping
             };
             setProfile(profileData);
             return;
           }
-        } catch (be: any) {
+        } catch (be) {
           console.warn('Failed to load profile from backend', be);
-          const tempProfile: UserProfile = {
-            id: asAny.uid,
-            email: asAny.email || '',
-            displayName: asAny.displayName || 'User',
-            role: asAny.role || 'staff',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          };
-          setProfile(tempProfile);
-          setError('You are offline or backend unreachable. Some features may be limited.');
-          return;
+          // Fallthrough to basic user info construction
         }
       }
 
-      const userProfile = await firestoreService.getById<UserProfile>('users', user.uid);
-      if (userProfile) {
-        setProfile(userProfile);
-      } else {
-        // Create profile if it doesn't exist
-        const newProfile: Omit<UserProfile, 'id' | 'createdAt' | 'updatedAt'> = {
-          email: user.email || '',
-          displayName: user.displayName || '',
-          photoURL: user.photoURL || undefined,
-          role: 'client',
-        };
-        try {
-          await firestoreService.create('users', user.uid, newProfile);
-          const createdProfile = await firestoreService.getById<UserProfile>('users', user.uid);
-          if (createdProfile) {
-            setProfile(createdProfile);
-          }
-        } catch (createError: any) {
-          // If we can't create the profile (offline), use a temporary profile
-          if (createError.message?.includes('Network error') || createError.message?.includes('offline')) {
-            const tempProfile: UserProfile = {
-              id: user.uid,
-              email: user.email || '',
-              displayName: user.displayName || 'User',
-              photoURL: user.photoURL || undefined,
-              role: 'client',
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            };
-            setProfile(tempProfile);
-            setError('You are offline. Some features may be limited.');
-          } else {
-            throw createError;
-          }
+      // 2. Construct basic profile from Auth User object (offline or backend fail)
+      const basicProfile: UserProfile = {
+        id: user.id,
+        email: user.email || '',
+        displayName: user.name || 'User',
+        role: user.role || 'staff',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      setProfile(basicProfile);
+
+      // Optional: Try to fetch extended profile from Firestore if we still usage it for bio/phone
+      try {
+        const fsProfile = await firestoreService.getById<UserProfile>('users', user.id);
+        if (fsProfile) {
+          setProfile(prev => ({ ...prev!, ...fsProfile }));
         }
+      } catch (e) {
+        // ignore firestore error
       }
+
     } catch (error: any) {
       console.error('Error loading user profile:', error);
-      if (error.message?.includes('Network error') || error.message?.includes('offline')) {
-        setError('Network error. Please check your internet connection.');
-      } else {
-        setError('Failed to load user profile. Please try again.');
-      }
+      setError('Failed to load user profile.');
     } finally {
       setLoading(false);
     }
@@ -140,15 +113,12 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     try {
       setError(null);
-      await firestoreService.update('users', user.uid, updates);
+      // We can only update Firestore extra fields for now since backend doesn't have update profile endpoint exposed yet
+      await firestoreService.update('users', user.id, updates);
       setProfile((prev) => (prev ? { ...prev, ...updates } : null));
     } catch (error: any) {
       console.error('Error updating profile:', error);
-      if (error.message?.includes('Network error') || error.message?.includes('offline')) {
-        setError('Network error. Your changes will sync when you go online.');
-      } else {
-        setError('Failed to update profile. Please try again.');
-      }
+      setError('Failed to update profile.');
       throw error;
     }
   };
@@ -175,6 +145,3 @@ export const useUserContext = (): UserContextType => {
   }
   return context;
 };
-
-
-

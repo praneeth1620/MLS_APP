@@ -2,11 +2,26 @@
  * Application configuration constants
  */
 
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+const getLocalBaseUrl = () => {
+  // If we have a hostUri (device/LAN), use its IP with port 3000
+  if (Constants.expoConfig?.hostUri) {
+    const host = Constants.expoConfig.hostUri.split(':')[0];
+    return `http://${host}:3000/api`;
+  }
+  // Fallback for emulator/simulator
+  return Platform.OS === 'android'
+    ? 'http://10.0.2.2:3000/api'
+    : 'http://localhost:3000/api';
+};
+
 export const API_BASE_URL = __DEV__
-  ? (Platform.OS === 'android' ? 'http://10.0.2.2:3001/api' : 'http://localhost:3001/api')
+  ? getLocalBaseUrl()
   : 'https://api.mlsapp.com/api';
+
+console.log('API_BASE_URL configured as:', API_BASE_URL);
 
 export const FIREBASE_CONFIG = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '',
@@ -29,7 +44,7 @@ const _check = () => {
   };
   // Only log in development
   if (typeof __DEV__ !== 'undefined' && __DEV__) {
-     
+
     console.debug('FIREBASE_CONFIG presence:', vars);
   }
 };
@@ -58,4 +73,3 @@ export const STORAGE_KEYS = {
   THEME_MODE: '@mls_app:theme_mode',
   LANGUAGE: '@mls_app:language',
 };
-
