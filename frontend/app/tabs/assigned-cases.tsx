@@ -62,7 +62,9 @@ export default function AssignedCasesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Text style={[styles.title, { color: colors.text }]}>Assigned Cases</Text>
+      <View style={{ paddingTop: 60, paddingHorizontal: 16 }}>
+        <Text style={[styles.title, { color: colors.text }]}>Assigned Cases</Text>
+      </View>
       <FlatList
         data={cases}
         keyExtractor={(i) => i.id}
@@ -87,7 +89,7 @@ export default function AssignedCasesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16 },
-  title: { fontSize: 24, fontWeight: '700', marginBottom: 12 },
+  title: { fontSize: 24, fontWeight: '700', marginBottom: 24 },
   card: { padding: 12, borderRadius: 8, marginBottom: 12 },
   caseId: { fontWeight: '700' },
   caseTitle: { fontSize: 16, marginTop: 4, marginBottom: 8 },

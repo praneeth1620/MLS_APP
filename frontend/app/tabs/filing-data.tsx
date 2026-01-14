@@ -73,7 +73,7 @@ export default function FilingDataScreen() {
       />
 
       <Modal visible={!!editing} onRequestClose={() => setEditing(null)}>
-        <View style={[styles.container, { padding: 16, backgroundColor: colors.background }]}> 
+        <View style={[styles.container, { padding: 16, backgroundColor: colors.background }]}>
           {editing && (
             <>
               <Text style={[styles.title, { color: colors.text }]}>Edit Row</Text>
@@ -113,7 +113,7 @@ export default function FilingDataScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  title: { fontSize: 24, fontWeight: '700', margin: 12 },
+  title: { fontSize: 24, fontWeight: '700', marginBottom: 24, paddingHorizontal: 16, paddingTop: 60 },
   row: { flexDirection: 'row', padding: 12, alignItems: 'center', marginBottom: 8 },
   editBtn: { padding: 8, backgroundColor: '#2563EB', borderRadius: 6 },
   input: { padding: 12, borderRadius: 8, marginTop: 12 },

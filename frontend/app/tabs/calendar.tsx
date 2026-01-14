@@ -1,60 +1,59 @@
 /**
- * Calendar Tab Screen
+ * Calendar Tab Screen (Month View)
  */
 
-import { CalendarEvent } from '@/components/calendar/EventCard';
 import { Loader } from '@/components/ui/Loader';
 import { useTheme } from '@/hooks/useTheme';
 import { firestoreService, Timestamp } from '@/services/firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-    Alert, Animated,
-    Modal,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  Alert,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useWindowDimensions,
+  View
 } from 'react-native';
+
+interface CalendarEvent {
+  id: string;
+  title: string;
+  startTime: Date;
+  endTime: Date;
+  color?: string;
+  description?: string;
+}
 
 export default function CalendarScreen() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const cellWidth = width / 7;
+
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [month, setMonth] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(new Date());
+
+  // Modal State
   const [showModal, setShowModal] = useState(false);
+  const [selectedDay, setSelectedDay] = useState<Date>(new Date());
   const [newTitle, setNewTitle] = useState('');
-  const [newDate, setNewDate] = useState(new Date());
-  const [durationMinutes, setDurationMinutes] = useState(60);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     loadMonthEvents();
-    // request notification permissions only when not running in Expo Go
-    if (Constants.appOwnership !== 'expo') {
-      (async () => {
-        try {
-          const Notifications = await import('expo-notifications');
-          if (Notifications && Notifications.requestPermissionsAsync) {
-            await Notifications.requestPermissionsAsync();
-          }
-        } catch (e) {
-          // ignore errors (e.g., running in Expo Go where push APIs are unavailable)
-        }
-      })();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month]);
+  }, [currentDate]);
 
   const loadMonthEvents = async () => {
     try {
       setLoading(true);
-      const start = new Date(month.getFullYear(), month.getMonth(), 1);
-      const end = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      const start = new Date(year, month, 1);
+      const end = new Date(year, month + 1, 0);
       start.setHours(0, 0, 0, 0);
       end.setHours(23, 59, 59, 999);
 
@@ -64,16 +63,13 @@ export default function CalendarScreen() {
         firestoreService.orderBy('startTime', 'asc'),
       ]);
 
-      // Map Firestore items to CalendarEvent with Date types
       const mapped: CalendarEvent[] = data.map((d: any) => ({
         id: d.id,
         title: d.title,
-        description: d.description,
         startTime: d.startTime && typeof d.startTime.toDate === 'function' ? d.startTime.toDate() : new Date(d.startTime),
         endTime: d.endTime && typeof d.endTime.toDate === 'function' ? d.endTime.toDate() : new Date(d.endTime),
-        location: d.location,
-        attendees: d.attendees || [],
         color: d.color,
+        description: d.description,
       }));
       setEvents(mapped);
     } catch (error) {
@@ -83,183 +79,194 @@ export default function CalendarScreen() {
     }
   };
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await loadMonthEvents();
-    setRefreshing(false);
-  };
-
-  const startOfWeekDay = (d: Date) => {
-    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const jsDay = day.getDay(); // 0 sun - 6 sat
-    const diff = (jsDay + 6) % 7; // shift so monday=0
-    day.setDate(day.getDate() - diff);
-    return day;
-  };
-
-  const getWeekDays = (d: Date) => {
-    const start = startOfWeekDay(d);
-    const days: Date[] = [];
-    for (let i = 0; i < 7; i++) {
-      const dd = new Date(start);
-      dd.setDate(start.getDate() + i);
-      days.push(dd);
-    }
-    return days;
-  };
-
-  const scheduleNotificationsForEvent = async (title: string, start: Date) => {
-    try {
-      // Only schedule notifications on development build / standalone apps (not Expo Go)
-      if (Constants.appOwnership === 'expo') return;
-
-      const Notifications = await import('expo-notifications');
-      if (!Notifications || !Notifications.scheduleNotificationAsync) return;
-
-      const sixHoursBefore = new Date(start.getTime() - 6 * 60 * 60 * 1000);
-      const thirtyMinBefore = new Date(start.getTime() - 30 * 60 * 1000);
-      if (sixHoursBefore > new Date()) {
-        await Notifications.scheduleNotificationAsync({
-          content: { title: 'Upcoming Event', body: `${title} in 6 hours` },
-          trigger: sixHoursBefore,
-        } as any);
-      }
-      if (thirtyMinBefore > new Date()) {
-        await Notifications.scheduleNotificationAsync({
-          content: { title: 'Reminder', body: `${title} in 30 minutes` },
-          trigger: thirtyMinBefore,
-        } as any);
-      }
-    } catch (e) {
-      console.warn('Notification schedule failed', e);
-    }
-  };
-
-  const [creating, setCreating] = useState(false);
-
   const createEvent = async () => {
     if (!newTitle.trim()) {
-      Alert.alert('Validation', 'Please enter a title for the event');
+      Alert.alert('Validation', 'Please enter a title');
       return;
     }
     setCreating(true);
     try {
       const id = Date.now().toString();
-      const start = newDate;
-      const end = new Date(start.getTime() + durationMinutes * 60000);
+      // Default to 9:00 AM on selected day
+      const start = new Date(selectedDay);
+      start.setHours(9, 0, 0, 0);
+      const end = new Date(start);
+      end.setHours(10, 0, 0, 0);
+
       await firestoreService.create('events', id, {
         title: newTitle,
-        description: '',
         startTime: Timestamp.fromDate(start),
         endTime: Timestamp.fromDate(end),
         createdAt: Timestamp.fromDate(new Date()),
+        color: colors.tint,
       });
 
-      await scheduleNotificationsForEvent(newTitle, start);
       setShowModal(false);
       setNewTitle('');
       await loadMonthEvents();
     } catch (e) {
-      console.error('Create event failed', e);
-      Alert.alert('Error', 'Failed to create event. Please check your connection.');
+      console.error('Create failed', e);
+      Alert.alert('Error', 'Failed to create event');
     } finally {
       setCreating(false);
     }
   };
 
-  if (loading) {
+  const changeMonth = (delta: number) => {
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + delta, 1));
+  };
+
+  const generateDays = () => {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+
+    // Days from prev month to fill row
+    const startDayOfWeek = firstDay.getDay(); // 0 = Sun
+    const days = [];
+
+    // Prev month padding
+    for (let i = startDayOfWeek - 1; i >= 0; i--) {
+      const d = new Date(year, month, -i);
+      days.push({ date: d, isCurrentMonth: false });
+    }
+
+    // Current month
+    for (let i = 1; i <= lastDay.getDate(); i++) {
+      days.push({ date: new Date(year, month, i), isCurrentMonth: true });
+    }
+
+    // Next month padding to fill 6 rows (42 cells max)
+    const totalCells = 42;
+    const remaining = totalCells - days.length;
+    for (let i = 1; i <= remaining; i++) {
+      days.push({ date: new Date(year, month + 1, i), isCurrentMonth: false });
+    }
+
+    return days;
+  };
+
+  const handleDayPress = (date: Date) => {
+    setSelectedDay(date);
+    setShowModal(true);
+  };
+
+  const daysGrid = generateDays();
+  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  if (loading && events.length === 0) {
     return <Loader fullScreen message="Loading calendar..." />;
   }
 
-  const days = getWeekDays(month);
-  const startHour = 7;
-  const endHour = 20;
-  const hourHeight = 60; // px per hour
-  const contentHeight = (endHour - startHour) * hourHeight;
-  const scrollRef = useRef<ScrollView | null>(null);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
-  }, [events]);
-
-  const openEvent = (ev: CalendarEvent) => {
-    setShowModal(true);
-    setNewTitle(ev.title);
-    setNewDate(ev.startTime);
-    setDurationMinutes(Math.max(30, Math.round((ev.endTime.getTime() - ev.startTime.getTime()) / 60000)));
-  };
-
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}> 
-      <View style={[styles.header, { backgroundColor: colors.background }]}> 
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Calendar — Week View</Text>
-        <TouchableOpacity onPress={() => setShowModal(true)}>
-          <Ionicons name="add-circle" size={28} color={colors.tint} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Calendar</Text>
+        <TouchableOpacity onPress={() => handleDayPress(currentDate)}>
+          <Ionicons name="add-circle" size={32} color={colors.tint} />
         </TouchableOpacity>
       </View>
 
-      <View style={styles.weekNav}>
-        <TouchableOpacity onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth(), month.getDate() - 7))}>
-          <Ionicons name="chevron-back" size={20} color={colors.tint} />
+      {/* Month Navigation */}
+      <View style={styles.navBar}>
+        <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.navBtn}>
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={{ color: colors.text }}>{days[0].toLocaleDateString()} - {days[6].toLocaleDateString()}</Text>
-        <TouchableOpacity onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth(), month.getDate() + 7))}>
-          <Ionicons name="chevron-forward" size={20} color={colors.tint} />
+
+        <Text style={[styles.monthLabel, { color: colors.text }]}>
+          {currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
+        </Text>
+
+        <TouchableOpacity onPress={() => changeMonth(1)} style={styles.navBtn}>
+          <Ionicons name="chevron-forward" size={24} color={colors.text} />
         </TouchableOpacity>
       </View>
 
-      <View style={styles.weekContainer}>
-        <View style={styles.timeColumn}>
-          {Array.from({ length: endHour - startHour }).map((_, i) => (
-            <View key={i} style={[styles.timeRow, { height: hourHeight }]}> 
-              <Text style={{ color: colors.icon }}>{startHour + i}:00</Text>
-            </View>
-          ))}
-        </View>
+      {/* Week Header */}
+      <View style={styles.weekHeader}>
+        {weekDays.map(day => (
+          <Text key={day} style={[styles.weekDayText, { color: colors.icon }]}>{day}</Text>
+        ))}
+      </View>
 
-        <ScrollView ref={scrollRef} style={styles.daysScroll} contentContainerStyle={{ height: contentHeight }}>
-          <View style={styles.daysRow}>
-            {days.map((day, col) => (
-              <View key={col} style={styles.dayColumn}>
-                <View style={styles.dayHeader}><Text style={{ color: colors.text }}>{day.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</Text></View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ height: contentHeight }}>
-                    {events.filter((e) => e.startTime.toDateString() === day.toDateString()).map((ev) => {
-                      const evStart = ev.startTime;
-                      const evEnd = ev.endTime;
-                      const top = ((evStart.getHours() + evStart.getMinutes() / 60) - startHour) * hourHeight;
-                      const height = ((evEnd.getTime() - evStart.getTime()) / (1000 * 60 * 60)) * hourHeight;
-                      return (
-                        <Animated.View key={ev.id} style={[styles.event, { top, height, backgroundColor: ev.color || colors.tint, opacity: fadeAnim }] as any}>
-                          <TouchableOpacity style={{ flex: 1 }} onPress={() => openEvent(ev)}>
-                            <Text style={{ color: '#fff', fontWeight: '700' }}>{ev.title}</Text>
-                            <Text style={{ color: '#fff', fontSize: 12 }}>{ev.startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-                          </TouchableOpacity>
-                        </Animated.View>
-                      );
-                    })}
-                  </View>
+      {/* Calendar Grid */}
+      <ScrollView contentContainerStyle={styles.grid}>
+        <View style={styles.gridRow}>
+          {daysGrid.map((dayItem, index) => {
+            const isToday = dayItem.date.toDateString() === new Date().toDateString();
+            const dayEvents = events.filter(e => e.startTime.toDateString() === dayItem.date.toDateString());
+
+            return (
+              <TouchableOpacity
+                key={index}
+                style={[
+                  styles.dayCell,
+                  {
+                    width: '14.28%',
+                    height: 100,
+                    borderColor: colors.border
+                  },
+                  !dayItem.isCurrentMonth && { opacity: 0.3, backgroundColor: 'rgba(0,0,0,0.02)' }
+                ]}
+                onPress={() => handleDayPress(dayItem.date)}
+              >
+                <View style={[styles.dayNumberContainer, isToday && { backgroundColor: colors.tint }]}>
+                  <Text style={[styles.dayNumber, { color: isToday ? '#fff' : colors.text }]}>
+                    {dayItem.date.getDate()}
+                  </Text>
                 </View>
-              </View>
-            ))}
-          </View>
-        </ScrollView>
-      </View>
 
-      <Modal visible={showModal} animationType="slide" onRequestClose={() => setShowModal(false)}>
-        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}> 
-          <Text style={[styles.modalTitle, { color: colors.text }]}>Create Event</Text>
-          <TextInput placeholder="Title" value={newTitle} onChangeText={setNewTitle} style={[styles.input, { backgroundColor: colors.card, color: colors.text }]} />
-          <TouchableOpacity onPress={() => setNewDate(selectedDate)} style={[styles.input, { padding: 12 }]}> 
-            <Text style={{ color: colors.text }}>{newDate.toLocaleString()}</Text>
-          </TouchableOpacity>
-          <TextInput placeholder="Duration (minutes)" value={String(durationMinutes)} onChangeText={(t) => setDurationMinutes(Number(t) || 60)} style={[styles.input, { backgroundColor: colors.card, color: colors.text }]} keyboardType="numeric" />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity style={[styles.saveBtn, { backgroundColor: colors.tint }]} onPress={createEvent} disabled={creating}>
-              <Text style={{ color: '#fff' }}>{creating ? 'Saving...' : 'Save'}</Text>
+                {dayEvents.slice(0, 3).map((ev, i) => (
+                  <View key={ev.id} style={[styles.eventDot, { backgroundColor: ev.color || colors.tint }]}>
+                    <Text style={styles.eventText} numberOfLines={1}>{ev.title}</Text>
+                  </View>
+                ))}
+                {dayEvents.length > 3 && (
+                  <Text style={{ fontSize: 10, color: colors.icon, marginLeft: 2 }}>+{dayEvents.length - 3} more</Text>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      {/* Create Event Modal */}
+      <Modal visible={showModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>
+                New Event
+              </Text>
+              <TouchableOpacity onPress={() => setShowModal(false)}>
+                <Ionicons name="close" size={24} color={colors.icon} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={{ color: colors.icon, marginBottom: 12 }}>
+              Date: {selectedDay.toDateString()}
+            </Text>
+
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.background, color: colors.text, borderColor: colors.border }]}
+              placeholder="Event Title"
+              placeholderTextColor={colors.icon}
+              value={newTitle}
+              onChangeText={setNewTitle}
+              autoFocus
+            />
+
+            <TouchableOpacity
+              style={[styles.saveBtn, { backgroundColor: colors.tint }]}
+              onPress={createEvent}
+              disabled={creating}
+            >
+              <Text style={{ color: '#fff', fontWeight: 'bold' }}>
+                {creating ? 'Creating...' : 'Create Event'}
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.saveBtn} onPress={() => setShowModal(false)} disabled={creating}><Text>Cancel</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -268,91 +275,104 @@ export default function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
+    padding: 16,
+    paddingTop: 60,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
   },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-  },
-  weekNav: {
+  headerTitle: { fontSize: 28, fontWeight: '700' },
+  navBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    marginBottom: 16,
   },
-  weekContainer: {
-    flexDirection: 'row',
-    flex: 1,
-  },
-  timeColumn: {
-    width: 64,
-    paddingTop: 8,
-    paddingHorizontal: 8,
-  },
-  timeRow: {
-    justifyContent: 'flex-start',
-  },
-  daysScroll: {
-    flex: 1,
-  },
-  daysRow: {
-    flexDirection: 'row',
-    width: '100%',
-  },
-  dayColumn: {
-    flex: 1,
-    borderLeftWidth: 1,
-    borderLeftColor: '#E5E7EB',
-  },
-  dayHeader: {
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  event: {
-    position: 'absolute',
-    left: 6,
-    right: 6,
-    borderRadius: 6,
-    padding: 6,
-    overflow: 'hidden',
-  },
-  listContent: {
-    padding: 16,
-  },
-  emptyContainer: {
-    padding: 32,
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 16,
-    marginTop: 16,
-  },
+  navBtn: { padding: 8 },
+  monthLabel: { fontSize: 18, fontWeight: '600' },
   weekHeader: {
     flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+    paddingBottom: 8,
   },
-  weekDay: {
+  weekDayText: {
     flex: 1,
     textAlign: 'center',
-    padding: 8,
+    fontWeight: '500',
+    fontSize: 12,
+    textTransform: 'uppercase',
   },
-  modalContainer: {
+  grid: { flexGrow: 1 },
+  gridRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  dayCell: {
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    padding: 4,
+  },
+  dayNumberContainer: {
+    alignSelf: 'flex-start',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  dayNumber: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  eventDot: {
+    borderRadius: 4,
+    marginBottom: 2,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  eventText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  modalOverlay: {
     flex: 1,
-    padding: 24,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 20,
   },
-  modalTitle: { fontSize: 20, fontWeight: '700', marginBottom: 12 },
-  input: { padding: 12, borderRadius: 8, marginTop: 12 },
-  saveBtn: { padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 },
+  modalContent: {
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: { fontSize: 20, fontWeight: '700' },
+  input: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    marginBottom: 24,
+  },
+  saveBtn: {
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
 });
 
