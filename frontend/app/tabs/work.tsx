@@ -1,37 +1,36 @@
 /**
- * Work Tab Screen
+ * Work Tab Screen 
  */
 
-import { FadeInView } from '@/components/animated/FadeInView';
-import { Card } from '@/components/ui/Card';
-import { Loader } from '@/components/ui/Loader';
 import { useTheme } from '@/hooks/useTheme';
 import { Work, workApi } from '@/services/api/workApi';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
+  Platform,
   RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
+  useWindowDimensions,
+  View
 } from 'react-native';
+import Animated, { FadeInUp, Layout } from 'react-native-reanimated';
 
 export default function WorkScreen() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const isTablet = width > 768;
+
   const [workItems, setWorkItems] = useState<Work[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<'all' | 'pending' | 'in_progress' | 'completed'>('all');
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadWork();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter]);
-
-  const loadWork = async () => {
+  const loadWork = useCallback(async () => {
     try {
       setError(null);
       const data = await workApi.getAll();
@@ -39,15 +38,19 @@ export default function WorkScreen() {
       if (filter !== 'all') {
         filtered = data.filter((item) => item.status === filter);
       }
-      setWorkItems(filtered);
+      setWorkItems(filtered || []);
     } catch (error: any) {
       console.error('Error loading work:', error);
-      setError(error.message || 'Failed to load work items. Please try again.');
+      setError(error.message || 'Failed to load work items.');
       setWorkItems([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
+
+  useEffect(() => {
+    loadWork();
+  }, [loadWork]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -57,250 +60,172 @@ export default function WorkScreen() {
 
   const getStatusColor = (status: Work['status']) => {
     switch (status) {
-      case 'pending':
-        return '#F59E0B';
-      case 'in_progress':
-        return '#3B82F6';
-      case 'completed':
-        return '#10B981';
-      case 'cancelled':
-        return '#EF4444';
-      default:
-        return colors.icon;
+      case 'pending': return '#F59E0B';
+      case 'in_progress': return '#3B82F6';
+      case 'completed': return '#10B981';
+      case 'cancelled': return '#EF4444';
+      default: return colors.icon;
     }
   };
 
-  const getPriorityColor = (priority: Work['priority']) => {
+  const getPriorityInfo = (priority: Work['priority']) => {
     switch (priority) {
-      case 'urgent':
-        return '#EF4444';
-      case 'high':
-        return '#F59E0B';
-      case 'medium':
-        return '#3B82F6';
-      case 'low':
-        return '#6B7280';
-      default:
-        return colors.icon;
+      case 'urgent': return { color: '#EF4444', icon: 'flash' };
+      case 'high': return { color: '#F59E0B', icon: 'arrow-up' };
+      case 'medium': return { color: '#3B82F6', icon: 'remove' };
+      case 'low': return { color: '#6B7280', icon: 'arrow-down' };
+      default: return { color: colors.icon, icon: 'help' };
     }
   };
 
-  const renderWork = ({ item }: { item: Work }) => (
-    <FadeInView>
-      <Card style={styles.workCard}>
-        <View style={styles.workHeader}>
+  const renderWork = ({ item, index }: { item: Work, index: number }) => {
+    const priorityInfo = getPriorityInfo(item.priority);
+    return (
+      <Animated.View
+        entering={FadeInUp.delay(index * 50)}
+        layout={Layout.springify()}
+        style={[styles.workCardContainer, isTablet && { width: '48%', marginHorizontal: '1%' }]}
+      >
+        <TouchableOpacity style={[styles.workCard, { backgroundColor: colors.card }]}>
+          <View style={styles.workHeader}>
+            <View style={[styles.priorityTag, { backgroundColor: priorityInfo.color + '15' }]}>
+              <Ionicons name={priorityInfo.icon as any} size={12} color={priorityInfo.color} />
+              <Text style={[styles.priorityTagText, { color: priorityInfo.color }]}>{item.priority}</Text>
+            </View>
+            <View style={[styles.statusDot, { backgroundColor: getStatusColor(item.status) }]} />
+          </View>
+
           <Text style={[styles.workTitle, { color: colors.text }]} numberOfLines={2}>
             {item.title}
           </Text>
-          <View
-            style={[
-              styles.statusBadge,
-              { backgroundColor: getStatusColor(item.status) + '20' },
-            ]}
-          >
-            <Text style={[styles.statusText, { color: getStatusColor(item.status) }]}>
-              {item.status}
-            </Text>
-          </View>
-        </View>
-        {item.description && (
-          <Text style={[styles.workDescription, { color: colors.icon }]} numberOfLines={2}>
-            {item.description}
-          </Text>
-        )}
-        <View style={styles.workFooter}>
-          <View
-            style={[
-              styles.priorityBadge,
-              { backgroundColor: getPriorityColor(item.priority) + '20' },
-            ]}
-          >
-            <Text style={[styles.priorityText, { color: getPriorityColor(item.priority) }]}>
-              {item.priority}
-            </Text>
-          </View>
-          {item.dueDate && (
-            <Text style={[styles.dueDate, { color: colors.icon }]}>
-              Due: {new Date(item.dueDate).toLocaleDateString()}
+
+          {item.description && (
+            <Text style={[styles.workDescription, { color: colors.icon }]} numberOfLines={2}>
+              {item.description}
             </Text>
           )}
-        </View>
-      </Card>
-    </FadeInView>
-  );
 
-  if (loading) {
-    return <Loader fullScreen message="Loading work..." />;
-  }
+          <View style={[styles.workFooter, { borderTopColor: colors.border }]}>
+            <View style={styles.footerItem}>
+              <Ionicons name="calendar-outline" size={14} color={colors.icon} />
+              <Text style={[styles.footerText, { color: colors.icon }]}>
+                {item.dueDate ? new Date(item.dueDate).toLocaleDateString() : 'No date'}
+              </Text>
+            </View>
+            <View style={[styles.statusTag, { backgroundColor: getStatusColor(item.status) + '15' }]}>
+              <Text style={[styles.statusTagText, { color: getStatusColor(item.status) }]}>{item.status}</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.background }]}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Work</Text>
-        <TouchableOpacity>
-          <Ionicons name="add-circle" size={28} color={colors.tint} />
+      <View style={styles.header}>
+        <View>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Tasks</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.icon }]}>Track your daily assignments</Text>
+        </View>
+        <TouchableOpacity style={[styles.addBtn, { backgroundColor: colors.tint }]}>
+          <Ionicons name="add" size={24} color="#FFF" />
         </TouchableOpacity>
       </View>
 
-      {error && (
-        <View style={[styles.errorContainer, { backgroundColor: '#FEE2E2' }]}>
-          <Ionicons name="alert-circle" size={20} color="#DC2626" />
-          <Text style={[styles.errorText, { color: '#DC2626' }]}>{error}</Text>
-          <TouchableOpacity onPress={loadWork}>
-            <Text style={[styles.retryText, { color: '#2563EB' }]}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      <View style={styles.filters}>
-        {(['all', 'pending', 'in_progress', 'completed'] as const).map((status) => (
-          <TouchableOpacity
-            key={status}
-            style={[
-              styles.filterButton,
-              {
-                backgroundColor: filter === status ? colors.tint : colors.icon + '20',
-              },
-            ]}
-            onPress={() => setFilter(status)}
-          >
-            <Text
+      <View style={styles.filterBar}>
+        <FlatList
+          data={['all', 'pending', 'in_progress', 'completed']}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterList}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              onPress={() => setFilter(item as any)}
               style={[
-                styles.filterText,
-                { color: filter === status ? '#FFFFFF' : colors.text },
+                styles.filterChip,
+                { backgroundColor: filter === item ? colors.tint : colors.card },
+                filter !== item && { borderWidth: 1, borderColor: colors.border }
               ]}
             >
-              {status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' ')}
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <Text style={[styles.filterChipText, { color: filter === item ? '#FFF' : colors.text }]}>
+                {item.charAt(0).toUpperCase() + item.slice(1).replace('_', ' ')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          keyExtractor={(item) => item}
+        />
       </View>
 
-      <FlatList
-        data={workItems}
-        renderItem={renderWork}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={[styles.emptyText, { color: colors.icon }]}>No work items found</Text>
-          </View>
-        }
-      />
+      {loading && !refreshing ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.tint} />
+        </View>
+      ) : (
+        <FlatList
+          data={workItems}
+          renderItem={renderWork}
+          keyExtractor={(item) => item.id}
+          numColumns={isTablet ? 2 : 1}
+          key={isTablet ? 'tablet' : 'phone'}
+          contentContainerStyle={styles.listContent}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} />}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Ionicons name="checkmark-done-circle-outline" size={64} color={colors.icon} opacity={0.5} />
+              <Text style={[styles.emptyText, { color: colors.icon }]}>All caught up!</Text>
+            </View>
+          }
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
+    paddingHorizontal: 24,
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    paddingBottom: 24,
   },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-  },
-  filters: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 8,
-  },
-  filterButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  filterText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  listContent: {
-    padding: 16,
-  },
-  workCard: {
-    marginBottom: 12,
-  },
-  workHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  workTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    flex: 1,
-    marginRight: 8,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'capitalize',
-  },
-  workDescription: {
-    fontSize: 14,
-    marginBottom: 8,
-    lineHeight: 20,
-  },
-  workFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  priorityBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  priorityText: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'capitalize',
-  },
-  dueDate: {
-    fontSize: 12,
-  },
-  emptyContainer: {
-    padding: 32,
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 16,
-  },
-  errorContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    marginHorizontal: 16,
-    marginTop: 8,
-    borderRadius: 8,
-    gap: 12,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  retryText: {
-    fontSize: 14,
-    fontWeight: '600',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-  },
-});
+  headerTitle: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
+  headerSubtitle: { fontSize: 16, fontWeight: '500', opacity: 0.7 },
+  addBtn: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 
+  filterBar: { marginBottom: 16 },
+  filterList: { paddingHorizontal: 24, gap: 10 },
+  filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 },
+  filterChipText: { fontSize: 13, fontWeight: '700' },
+
+  listContent: { paddingHorizontal: 20, paddingBottom: 40 },
+  workCardContainer: { marginBottom: 16 },
+  workCard: {
+    padding: 20,
+    borderRadius: 24,
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10 },
+      android: { elevation: 3 },
+    }),
+  },
+  workHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  priorityTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  priorityTagText: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+
+  workTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8, lineHeight: 24 },
+  workDescription: { fontSize: 14, lineHeight: 20, marginBottom: 20, opacity: 0.8 },
+
+  workFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, paddingTop: 16 },
+  footerItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  footerText: { fontSize: 12, fontWeight: '600' },
+  statusTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  statusTagText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
+
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyContainer: { padding: 40, alignItems: 'center', marginTop: 60 },
+  emptyText: { fontSize: 16, fontWeight: '600', marginTop: 16 },
+});

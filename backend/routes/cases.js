@@ -7,7 +7,11 @@ const router = express.Router();
 router.get('/', async (req, res) => {
   const db = req.app.locals.db;
   await db.read();
-  res.json(db.data.cases || []);
+  let list = db.data.cases || [];
+  if (req.query.category) {
+    list = list.filter((c) => c.category === req.query.category);
+  }
+  res.json(list);
 });
 
 // GET /api/cases/:id

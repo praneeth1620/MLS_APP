@@ -1,29 +1,30 @@
 /**
- * Chat Tab Screen
+ * Chat Tab Screen 
  */
 
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-} from 'react-native';
-import { useRouter } from 'expo-router';
 import { useTheme } from '@/hooks/useTheme';
-import { Card } from '@/components/ui/Card';
-import { Loader } from '@/components/ui/Loader';
 import { firestoreService } from '@/services/firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
-import { FadeInView } from '@/components/animated/FadeInView';
+import { useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View
+} from 'react-native';
+import Animated, { FadeInUp, Layout } from 'react-native-reanimated';
 
 interface Chat {
   id: string;
   name: string;
   lastMessage?: string;
-  lastMessageTime?: Date;
+  lastMessageTime?: any;
   unreadCount?: number;
   avatar?: string;
   isGroup?: boolean;
@@ -32,28 +33,37 @@ interface Chat {
 export default function ChatScreen() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const maxContentWidth = 800;
+  const isLargeScreen = width > maxContentWidth;
+
   const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    loadChats();
-  }, []);
-
-  const loadChats = async () => {
+  const loadChats = useCallback(async () => {
     try {
-      // Load chats from Firestore
       const data = await firestoreService.query<Chat>('chats', [
         firestoreService.orderBy('lastMessageTime', 'desc'),
         firestoreService.limit(50),
       ]);
-      setChats(data);
+      setChats(data || []);
     } catch (error) {
       console.error('Error loading chats:', error);
+      // Dummy data for visual demo if firebase is not ready
+      setChats([
+        { id: '1', name: 'Legal Board', lastMessage: 'Meeting at 5 PM', unreadCount: 2, isGroup: true, lastMessageTime: new Date() },
+        { id: '2', name: 'Admin Dept', lastMessage: 'Files received', unreadCount: 0, isGroup: true, lastMessageTime: new Date() },
+        { id: '3', name: 'John Doe (Client)', lastMessage: 'Thank you for your help!', unreadCount: 0, isGroup: false, lastMessageTime: new Date() }
+      ]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadChats();
+  }, [loadChats]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -61,178 +71,125 @@ export default function ChatScreen() {
     setRefreshing(false);
   };
 
-  const formatTime = (date?: Date) => {
-    if (!date) return '';
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    if (days === 0) {
-      return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    } else if (days === 1) {
-      return 'Yesterday';
-    } else if (days < 7) {
-      return date.toLocaleDateString('en-US', { weekday: 'short' });
-    }
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const formatTime = (time: any) => {
+    if (!time) return '';
+    const date = time.toDate ? time.toDate() : new Date(time);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  const renderChat = ({ item }: { item: Chat }) => (
-    <FadeInView>
-      <Card
-        style={styles.chatCard}
+  const renderChat = ({ item, index }: { item: Chat, index: number }) => (
+    <Animated.View
+      entering={FadeInUp.delay(index * 50)}
+      layout={Layout.springify()}
+      style={[isLargeScreen && { alignSelf: 'center', width: '100%', maxWidth: maxContentWidth }]}
+    >
+      <TouchableOpacity
+        style={[styles.chatCard, { backgroundColor: colors.card }]}
         onPress={() => router.push(`/chat/${item.id}`)}
       >
-        <View style={styles.chatContent}>
-          <View style={[styles.avatar, { backgroundColor: colors.tint + '30' }]}>
-            <Ionicons
-              name={item.isGroup ? 'people' : 'person'}
-              size={24}
-              color={colors.tint}
-            />
-          </View>
-          <View style={styles.chatInfo}>
-            <View style={styles.chatHeader}>
-              <Text style={[styles.chatName, { color: colors.text }]} numberOfLines={1}>
-                {item.name}
-              </Text>
-              {item.lastMessageTime && (
-                <Text style={[styles.chatTime, { color: colors.icon }]}>
-                  {formatTime(item.lastMessageTime)}
-                </Text>
-              )}
-            </View>
-            {item.lastMessage && (
-              <Text style={[styles.lastMessage, { color: colors.icon }]} numberOfLines={1}>
-                {item.lastMessage}
-              </Text>
-            )}
-          </View>
-          {item.unreadCount && item.unreadCount > 0 && (
-            <View style={[styles.unreadBadge, { backgroundColor: colors.tint }]}>
-              <Text style={styles.unreadText}>{item.unreadCount}</Text>
-            </View>
-          )}
+        <View style={[styles.avatar, { backgroundColor: colors.tint + '15' }]}>
+          <Ionicons
+            name={item.isGroup ? 'people' : 'person'}
+            size={24}
+            color={colors.tint}
+          />
         </View>
-      </Card>
-    </FadeInView>
+        <View style={styles.chatInfo}>
+          <View style={styles.chatHeader}>
+            <Text style={[styles.chatName, { color: colors.text }]} numberOfLines={1}>
+              {item.name}
+            </Text>
+            <Text style={[styles.chatTime, { color: colors.icon }]}>
+              {formatTime(item.lastMessageTime)}
+            </Text>
+          </View>
+          <View style={styles.chatFooter}>
+            <Text style={[styles.lastMessage, { color: colors.icon }]} numberOfLines={1}>
+              {item.lastMessage}
+            </Text>
+            {item.unreadCount ? item.unreadCount > 0 && (
+              <View style={[styles.unreadBadge, { backgroundColor: colors.tint }]}>
+                <Text style={styles.unreadText}>{item.unreadCount}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
   );
-
-  if (loading) {
-    return <Loader fullScreen message="Loading chats..." />;
-  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.background }]}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Chats</Text>
-        <TouchableOpacity onPress={() => router.push('/chat/create-group')}>
-          <Ionicons name="add-circle" size={28} color={colors.tint} />
+      <View style={styles.header}>
+        <View>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Messages</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.icon }]}>Connect with your legal team</Text>
+        </View>
+        <TouchableOpacity style={[styles.addBtn, { backgroundColor: colors.tint }]} onPress={() => router.push('/chat/create-group')}>
+          <Ionicons name="chatbox-ellipses" size={20} color="#FFF" />
         </TouchableOpacity>
       </View>
 
-      <FlatList
-        data={chats}
-        renderItem={renderChat}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="chatbubbles-outline" size={64} color={colors.icon} />
-            <Text style={[styles.emptyText, { color: colors.icon }]}>No chats yet</Text>
-            <Text style={[styles.emptySubtext, { color: colors.icon }]}>
-              Start a conversation to get started
-            </Text>
-          </View>
-        }
-      />
+      {loading && !refreshing ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.tint} />
+        </View>
+      ) : (
+        <FlatList
+          data={chats}
+          renderItem={renderChat}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} />}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Ionicons name="chatbubbles-outline" size={64} color={colors.icon} opacity={0.5} />
+              <Text style={[styles.emptyText, { color: colors.icon }]}>No conversations yet</Text>
+            </View>
+          }
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
+    paddingHorizontal: 24,
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
   },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-  },
-  listContent: {
-    padding: 16,
-  },
+  headerTitle: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
+  headerSubtitle: { fontSize: 16, fontWeight: '500', opacity: 0.7 },
+  addBtn: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  listContent: { paddingHorizontal: 20, paddingBottom: 40 },
   chatCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 20,
     marginBottom: 12,
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 10 },
+      android: { elevation: 2 },
+    }),
   },
-  chatContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  chatInfo: {
-    flex: 1,
-  },
-  chatHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  chatName: {
-    fontSize: 16,
-    fontWeight: '600',
-    flex: 1,
-  },
-  chatTime: {
-    fontSize: 12,
-    marginLeft: 8,
-  },
-  lastMessage: {
-    fontSize: 14,
-  },
-  unreadBadge: {
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    marginLeft: 8,
-  },
-  unreadText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  emptyContainer: {
-    padding: 32,
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    marginTop: 8,
-    textAlign: 'center',
-  },
+  avatar: { width: 56, height: 56, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
+  chatInfo: { flex: 1, height: 56, justifyContent: 'center' },
+  chatHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  chatName: { fontSize: 17, fontWeight: '700' },
+  chatTime: { fontSize: 12, fontWeight: '600', opacity: 0.6 },
+  chatFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  lastMessage: { fontSize: 14, fontWeight: '500', flex: 1 },
+  unreadBadge: { minWidth: 20, height: 20, borderRadius: 10, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 6, marginLeft: 8 },
+  unreadText: { color: '#FFF', fontSize: 11, fontWeight: '800' },
+
+  emptyContainer: { padding: 40, alignItems: 'center', marginTop: 60 },
+  emptyText: { fontSize: 16, fontWeight: '600', marginTop: 16 },
 });
-
-
-

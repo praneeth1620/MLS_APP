@@ -23,6 +23,7 @@ async function main() {
   app.use('/api/cases', require('./routes/cases'));
   app.use('/api/work', require('./routes/work'));
   app.use('/api/chatbot', require('./routes/chatbot'));
+  app.use('/api/filings', require('./routes/filings'));
   // Authentication routes (local fallback for development)
   app.use('/api', require('./routes/auth'));
 

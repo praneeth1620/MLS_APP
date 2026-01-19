@@ -16,6 +16,7 @@ export interface Case {
   assignedTo?: string[];
   tags?: string[];
   documents?: string[];
+  content?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,10 +46,12 @@ const handleApiError = (error: AxiosError | any): never => {
 };
 
 export const caseApi = {
-  // Get all cases
-  getAll: async (): Promise<Case[]> => {
+  // Get all cases or filter by category
+  getAll: async (category?: string): Promise<Case[]> => {
     try {
-      const response = await api.get('/');
+      const response = await api.get('/', {
+        params: category ? { category } : {},
+      });
       return response.data || [];
     } catch (error: any) {
       return handleApiError(error as any);

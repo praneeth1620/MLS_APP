@@ -1,6 +1,125 @@
 {
-  "cases": [],
-  "work": [],
+  "cases": [
+    {
+      "id": "WP-2024-001",
+      "category": "W.P",
+      "title": "Sharma vs State of Punjab",
+      "description": "Writ petition seeking directions for the protection of fundamental rights under Article 226. The petitioner alleges unauthorized construction near protected monument sites and seeks an immediate stay order and comprehensive investigation into municipal approvals.",
+      "status": "in_progress",
+      "priority": "high",
+      "clientId": "C-101",
+      "lawyerId": "emp-7194",
+      "createdAt": "2024-01-10T10:00:00Z",
+      "updatedAt": "2024-01-15T14:30:00Z",
+      "content": "Full case document text for WP-2024-001...\n- Petitioner: Mr. Sharma\n- Respondent: State of Punjab\n- Case Type: Civil Writ Petition\n- Prayer: Directing the respondents to stop unauthorized construction."
+    },
+    {
+      "id": "CRLP-2023-452",
+      "category": "Crl.p",
+      "title": "Rahul Verma Bail Application",
+      "description": "Criminal petition for regular bail in FIR No. 234/2023. The accused has been in custody for 6 months without trial. Defense argues lack of prima facie evidence and cooperation with investigating agencies.",
+      "status": "open",
+      "priority": "urgent",
+      "clientId": "C-102",
+      "lawyerId": "emp-7194",
+      "createdAt": "2023-11-20T09:15:00Z",
+      "updatedAt": "2023-12-01T11:00:00Z",
+      "content": "Bail Application Details...\n- FIR Number: 234/2023\n- Sections: 302, 120B IPC\n- Next Hearing: Jan 25, 2024"
+    },
+    {
+      "id": "CRP-2024-012",
+      "category": "CRP",
+      "title": "Landlord vs Tenant Dispute",
+      "description": "Civil Revision Petition against the order of the Rent Controller. The petitioner challenges the eviction decree on grounds of technical procedural lapses in the notice period provided.",
+      "status": "open",
+      "priority": "medium",
+      "clientId": "C-103",
+      "lawyerId": "emp-7320",
+      "createdAt": "2024-01-05T15:20:00Z",
+      "updatedAt": "2024-01-05T15:20:00Z",
+      "content": "Revision petition filed under Section 115 CPC...\n- Subject: Eviction proceedings\n- Property Address: Sector 17, Chandigarh"
+    },
+    {
+      "id": "LC-2023-998",
+      "category": "LowerCourt",
+      "title": "Consumer Court: Malik vs Electronics Ltd",
+      "description": "Case filed in the District Consumer Forum regarding deficiency of service and supply of defective goods. The complainant seeks refund along with compensation for mental agony and litigation costs.",
+      "status": "closed",
+      "priority": "low",
+      "clientId": "C-104",
+      "lawyerId": "emp-7320",
+      "createdAt": "2023-08-12T10:00:00Z",
+      "updatedAt": "2023-12-20T16:00:00Z",
+      "content": "Judgment Summary:\n- Complaint allowed.\n- Opposite party directed to refund INR 45,000.\n- Compensation awarded: INR 5,000."
+    }
+  ],
+  "work": [
+    {
+      "id": "W-1",
+      "title": "Draft Petition for WP-2024-001",
+      "description": "Complete the initial draft for the Sharma vs State petition and send for review.",
+      "status": "in_progress",
+      "priority": "high",
+      "assignedTo": "emp-7194",
+      "assignedBy": "admin-7201",
+      "caseId": "WP-2024-001",
+      "dueDate": "2024-01-20T17:00:00Z",
+      "createdAt": "2024-01-15T10:00:00Z",
+      "updatedAt": "2024-01-16T11:00:00Z"
+    },
+    {
+      "id": "W-2",
+      "title": "Client Meeting: Rahul Verma",
+      "description": "Visit District Jail for consultation regarding bail application.",
+      "status": "pending",
+      "priority": "urgent",
+      "assignedTo": "emp-7194",
+      "assignedBy": "admin-7201",
+      "caseId": "CRLP-2023-452",
+      "dueDate": "2024-01-18T10:00:00Z",
+      "createdAt": "2024-01-16T14:00:00Z",
+      "updatedAt": "2024-01-16T14:00:00Z"
+    },
+    {
+      "id": "W-3",
+      "title": "Research CPC Section 115",
+      "description": "Gather precedents for civil revision petition regarding property eviction.",
+      "status": "completed",
+      "priority": "medium",
+      "assignedTo": "emp-7320",
+      "assignedBy": "admin-7201",
+      "caseId": "CRP-2024-012",
+      "dueDate": "2024-01-12T18:00:00Z",
+      "createdAt": "2024-01-08T09:00:00Z",
+      "updatedAt": "2024-01-12T16:30:00Z"
+    }
+  ],
+  "filings": [
+    {
+      "id": "F-1",
+      "employee": "PK",
+      "court": "High Court",
+      "caseTitle": "Sharma vs State of Punjab",
+      "date": "2024-01-15",
+      "createdAt": "2024-01-15T10:00:00Z"
+    },
+    {
+      "id": "F-2",
+      "employee": "Vid",
+      "court": "District Court",
+      "caseTitle": "Malik vs Electronics Ltd",
+      "date": "2023-12-20",
+      "createdAt": "2023-12-20T16:00:00Z"
+    },
+    {
+      "id": "F-3",
+      "employee": "PK",
+      "court": "Supreme Court",
+      "caseTitle": "Interim Stay - Case 567",
+      "date": "2024-01-10",
+      "createdAt": "2024-01-10T11:00:00Z"
+    }
+  ],
   "chatbotSessions": [],
   "users": [
     {
